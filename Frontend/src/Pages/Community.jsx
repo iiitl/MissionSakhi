@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { Search, X } from "lucide-react";
+import { Search, X, Trash2 } from "lucide-react";
 import { ROOMS_BASE, MESSAGE_BASE, API_BASE } from "../apiConfig";
 import ReportModal from "../Components/ReportModal";
 
@@ -37,6 +37,7 @@ export default function Community() {
   const [roomDesc, setRoomDesc] = useState("");
   const [editId, setEditId] = useState(null);
   const [editText, setEditText] = useState("");
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const { user, loading } = useAuth();
 
   const BASE = ROOMS_BASE;
@@ -103,15 +104,36 @@ export default function Community() {
   }));
 
   const createRoom = async () => {
-    if (!roomName.trim()) return;
+    if (!roomName.trim()) {
+      alert("Please enter a room name");
+      return;
+    }
+    setIsCreatingRoom(true);
     try {
       const { data } = await axios.post(`${BASE}/create-room`, { name: roomName, description: roomDesc }, auth);
       const newRoom = data.message;
-      setRooms(p => [...p, newRoom]);
+      setRooms(p => [newRoom, ...p]);
       setRoomName(""); setRoomDesc("");
+      alert("Room created successfully!");
     } catch (e) {
       alert(e.response?.data?.message || "Failed to create room. Make sure you're logged in.");
       console.error(e);
+    } finally {
+      setIsCreatingRoom(false);
+    }
+  };
+
+  const deleteRoom = async (e, id) => {
+    e.stopPropagation();
+    if (!window.confirm("Are you sure you want to delete this room? All messages will be lost.")) return;
+    try {
+      await axios.delete(`${BASE}/${id}`, auth);
+      setRooms(p => p.filter(r => r._id !== id));
+      if (selected === id) setSelected(null);
+      alert("Room deleted successfully!");
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to delete room.");
+      console.error(err);
     }
   };
 
@@ -295,8 +317,10 @@ export default function Community() {
             <input value={roomName} onChange={e => setRoomName(e.target.value)}
               placeholder="Room name…" className="field flex-1 text-sm" />
             <input value={roomDesc} onChange={e => setRoomDesc(e.target.value)}
-              placeholder="About?" className="field flex-1 text-sm" />
-            <button onClick={createRoom} className="btn-primary whitespace-nowrap px-6 py-2.5">Create room</button>
+              placeholder="About? (optional)" className="field flex-1 text-sm" />
+            <button onClick={createRoom} disabled={isCreatingRoom} className="btn-primary whitespace-nowrap px-6 py-2.5">
+              {isCreatingRoom ? "Creating..." : "Create room"}
+            </button>
           </div>
         )}
 
@@ -313,7 +337,18 @@ export default function Community() {
                   style={{ background: GRADIENTS[i % GRADIENTS.length] }}>
                   {initials(room.name)}
                 </div>
-                <h3 className="font-semibold text-[var(--c-ink)] mb-1 text-sm">{room.name}</h3>
+                <div className="flex justify-between items-start mb-1">
+                  <h3 className="font-semibold text-[var(--c-ink)] text-sm">{room.name}</h3>
+                  {user && user._id === room.admin && (
+                    <button 
+                      onClick={(e) => deleteRoom(e, room._id)} 
+                      className="text-rose-400 hover:text-rose-600 transition-colors p-1"
+                      title="Delete your room"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
                 <p className="text-xs text-[var(--c-muted)] leading-relaxed mb-4">{room.description}</p>
                 <div className="text-xs font-medium" style={{ color: "#8b5cf6" }}>Join conversation →</div>
               </div>

@@ -27,12 +27,12 @@ const GoToTop = () => {
 
   return (
     <>
-    {isVisible && (
-    <div className="fixed bottom-10 right-10 z-50">
-      <button onClick={goToBtn} className="bg-gradient-to-l from-pink-500 to-fuchsia-500 hover:from-pink-600 hover:to-fuchsia-600 p-4 rounded-full shadow-lg transition-all duration-300 hover:scale-110">
-        <img src={UpArrow} alt="" className="w-6 h-6 invert" />
-      </button>
-    </div>)}
+      {isVisible && (
+        <div className="fixed bottom-10 right-10 z-50">
+          <button onClick={goToBtn} className="bg-gradient-to-l from-pink-500 to-fuchsia-500 hover:from-pink-600 hover:to-fuchsia-600 p-4 rounded-full shadow-lg transition-all duration-300 hover:scale-110">
+            <img src={UpArrow} alt="" className="w-6 h-6 invert" />
+          </button>
+        </div>)}
     </>
   );
 };
