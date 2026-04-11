@@ -16,6 +16,7 @@ import PostDetail from './Pages/PostDetail'
 import ProtectedRoute from './Pages/ProtectedRoute'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
+import React, { useState } from 'react';
 
 const PageWrapper = ({ children }) => (
   <motion.div
@@ -31,11 +32,32 @@ const PageWrapper = ({ children }) => (
 
 import { usePanic } from './Pages/PanicContext'
 import Decoy from './Pages/Decoy'
+import CalculatorLock from './Components/CalculatorLock'
+import { useTabMasking } from './hooks/useTabMasking'
 
 function App() {
   const location = useLocation()
   const { isPanic } = usePanic()
+  
+  // Enable dynamic tab masking
+  useTabMasking()
 
+  // App Lock State: Store unlock correctly in session
+  const [isLocked, setIsLocked] = useState(() => {
+    return sessionStorage.getItem('sakhi_unlocked') !== 'true'
+  })
+
+  const handleUnlock = () => {
+    sessionStorage.setItem('sakhi_unlocked', 'true')
+    setIsLocked(false)
+  }
+
+  // The Decoy Calculator takes full precedence over the entire app on load
+  if (isLocked) {
+    return <CalculatorLock onUnlock={handleUnlock} />
+  }
+
+  // Panic Button overlay
   if (isPanic) return <Decoy />
 
   return (
