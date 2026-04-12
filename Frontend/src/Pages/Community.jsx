@@ -39,6 +39,13 @@ export default function Community() {
   const [editText, setEditText] = useState("");
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const { user, loading } = useAuth();
+  const [toast, setToast] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null); // roomId to delete
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const BASE = ROOMS_BASE;
   const MSG  = MESSAGE_BASE;
@@ -105,7 +112,7 @@ export default function Community() {
 
   const createRoom = async () => {
     if (!roomName.trim()) {
-      alert("Please enter a room name");
+      showToast("Please enter a room name", "error");
       return;
     }
     setIsCreatingRoom(true);
@@ -114,9 +121,9 @@ export default function Community() {
       const newRoom = data.message;
       setRooms(p => [newRoom, ...p]);
       setRoomName(""); setRoomDesc("");
-      alert("Room created successfully!");
+      showToast("Room created successfully! 🎉");
     } catch (e) {
-      alert(e.response?.data?.message || "Failed to create room. Make sure you're logged in.");
+      showToast(e.response?.data?.message || "Failed to create room. Make sure you're logged in.", "error");
       console.error(e);
     } finally {
       setIsCreatingRoom(false);
@@ -125,33 +132,38 @@ export default function Community() {
 
   const deleteRoom = async (e, id) => {
     e.stopPropagation();
-    if (!window.confirm("Are you sure you want to delete this room? All messages will be lost.")) return;
+    setConfirmDelete(id);
+  };
+
+  const confirmDeleteRoom = async () => {
+    const id = confirmDelete;
+    setConfirmDelete(null);
     try {
       await axios.delete(`${BASE}/${id}`, auth);
       setRooms(p => p.filter(r => r._id !== id));
       if (selected === id) setSelected(null);
-      alert("Room deleted successfully!");
+      showToast("Room deleted!");
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to delete room.");
+      showToast(err.response?.data?.message || "Failed to delete room.", "error");
       console.error(err);
     }
   };
 
   const openReport = (type, id) => {
-    if (!user) { alert("Please login to report"); return; }
+    if (!user) { showToast("Please login to report", "error"); return; }
     setReportConfig({ isOpen: true, type, id });
   };
 
   const handleReportSubmit = async (selectedType, content) => {
     setIsSubmittingReport(true);
     try {
-      await axios.post(`${API_BASE}/report/${reportConfig.type}/${reportConfig.id}`, 
+      await axios.post(`${API_BASE}/report/${reportConfig.type}/${reportConfig.id}`,
         { type: selectedType, content }, auth);
-      alert("Report submitted successfully");
+      showToast("Report submitted successfully");
       setReportConfig({ isOpen: false, type: "", id: "" });
     } catch (e) {
       console.error(e);
-      alert("Failed to report");
+      showToast("Failed to report", "error");
     } finally {
       setIsSubmittingReport(false);
     }
@@ -167,6 +179,43 @@ export default function Community() {
     </div>
   );
 
+ 
+  const ConfirmDialog = () => confirmDelete ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      style={{ background: "rgba(0,0,0,0.35)", backdropFilter: "blur(4px)" }}>
+      <div className="glass p-6 rounded-3xl max-w-sm w-full text-center shadow-2xl"
+        style={{ background: "rgba(255,255,255,0.97)" }}>
+        <div className="text-3xl mb-3">🗑️</div>
+        <h3 className="font-semibold text-[var(--c-ink)] mb-1">Delete this room?</h3>
+        <p className="text-sm text-[var(--c-muted)] mb-5">All messages will be lost. This can't be undone.</p>
+        <div className="flex gap-3 justify-center">
+          <button onClick={() => setConfirmDelete(null)}
+            className="px-5 py-2 rounded-xl text-sm font-medium bg-gray-100 hover:bg-gray-200 transition-colors">
+            Cancel
+          </button>
+          <button onClick={confirmDeleteRoom}
+            className="px-5 py-2 rounded-xl text-sm font-medium text-white transition-colors"
+            style={{ background: "linear-gradient(135deg,#f43f5e,#e11d48)" }}>
+            Yes, delete
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+
+  const Toast = () => toast ? (
+    <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-2 transition-all"
+      style={{
+        background: toast.type === "error" ? "rgba(244,63,94,0.95)" : "rgba(139,92,246,0.95)",
+        color: "white", backdropFilter: "blur(10px)",
+        boxShadow: toast.type === "error" ? "0 8px 32px rgba(244,63,94,0.3)" : "0 8px 32px rgba(139,92,246,0.3)"
+      }}>
+      <span>{toast.type === "error" ? "⚠️" : "✅"}</span>
+      {toast.msg}
+    </div>
+  ) : null;
+
   /* ── Chat view ── */
   if (selected) {
     const room = rooms.find(r => r._id === selected);
@@ -174,6 +223,8 @@ export default function Community() {
     return (
       <div className="page flex flex-col"
         style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)", height: "calc(100vh - 4rem)" }}>
+        <Toast />
+        <ConfirmDialog />
         <div className="orb w-64 h-64 top-0 right-0 opacity-20"
           style={{ background: "radial-gradient(circle,#e879f9,transparent 70%)" }} />
 
@@ -262,6 +313,8 @@ export default function Community() {
   return (
     <div className="page px-4 py-10 sm:py-14"
       style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)" }}>
+      <Toast />
+      <ConfirmDialog />
       <div className="orb w-80 h-80 top-0 left-0 opacity-25"
         style={{ background: "radial-gradient(circle,#e879f9,transparent 70%)" }} />
       <div className="orb w-64 h-64 bottom-0 right-0 opacity-20"
