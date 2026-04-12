@@ -33,13 +33,19 @@ const createRoom=asyncHandler(async(req,res)=>{
         throw new ApiError(400,"Room name is required to create room")
     }
 
-    const room=await Room.create({
-        name:name,
-        description:description,
-        admin:req.user._id
-    })
-    if(!room){
-        throw new ApiError(500,"There was some server error in creating room")
+    let room;
+    try {
+        room=await Room.create({
+            name:name,
+            description:description,
+            admin:req.user._id,
+            members: [req.user._id]
+        });
+    } catch (error) {
+        if (error.code === 11000) {
+            throw new ApiError(400, "A room with this name already exists");
+        }
+        throw new ApiError(500, error.message || "There was some server error in creating room");
     }
 
     return res
@@ -112,10 +118,16 @@ const deleteRoom=asyncHandler(async(req,res)=>{
         throw new ApiError(400,"Room id needs to be provided")
     }
     
-    const room=await Room.findByIdAndDelete(roomId);
+    const room = await Room.findById(roomId);
     if(!room){
-        throw new ApiError(400,"Room wasn't deleted")
+        throw new ApiError(404,"Room not found")
     }
+
+    if(room.admin.toString() !== req.user._id.toString()){
+        throw new ApiError(403, "You are not authorized to delete this room")
+    }
+
+    await Room.findByIdAndDelete(roomId);
 
     return res
     .status(200)

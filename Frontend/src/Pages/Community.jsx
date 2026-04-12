@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { Search, X } from "lucide-react";
+import { Search, X, Trash2 } from "lucide-react";
 import { ROOMS_BASE, MESSAGE_BASE, API_BASE, BACKEND_URL } from "../apiConfig";
 import ReportModal from "../Components/ReportModal";
 import { io } from "socket.io-client";
@@ -39,7 +39,15 @@ export default function Community() {
   const [roomDesc, setRoomDesc] = useState("");
   const [editId, setEditId] = useState(null);
   const [editText, setEditText] = useState("");
-  
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null); // roomId to delete
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
   // REAL-TIME STATES
   const [onlineCount, setOnlineCount] = useState(0);
   const [typingMessage, setTypingMessage] = useState("");
@@ -172,22 +180,62 @@ export default function Community() {
   }));
 
   const createRoom = async () => {
-    if (!roomName.trim()) return;
+    if (!roomName.trim()) {
+      showToast("Please enter a room name", "error");
+      return;
+    }
+    setIsCreatingRoom(true);
     try {
       const { data } = await axios.post(`${BASE}/create-room`, { name: roomName, description: roomDesc }, auth);
-      setRooms(p => [...p, data.message]);
+      const newRoom = data.message;
+      setRooms(p => [newRoom, ...p]);
       setRoomName(""); setRoomDesc("");
-    } catch (e) { console.error(e); }
+      showToast("Room created successfully! 🎉");
+    } catch (e) {
+      showToast(e.response?.data?.message || "Failed to create room. Make sure you're logged in.", "error");
+      console.error(e);
+    } finally {
+      setIsCreatingRoom(false);
+    }
+  };
+
+  const deleteRoom = async (e, id) => {
+    e.stopPropagation();
+    setConfirmDelete(id);
+  };
+
+  const confirmDeleteRoom = async () => {
+    const id = confirmDelete;
+    setConfirmDelete(null);
+    try {
+      await axios.delete(`${BASE}/${id}`, auth);
+      setRooms(p => p.filter(r => r._id !== id));
+      if (selected === id) setSelected(null);
+      showToast("Room deleted!");
+    } catch (err) {
+      showToast(err.response?.data?.message || "Failed to delete room.", "error");
+      console.error(err);
+    }
+  };
+
+  const openReport = (type, id) => {
+    if (!user) { showToast("Please login to report", "error"); return; }
+    setReportConfig({ isOpen: true, type, id });
   };
 
   const handleReportSubmit = async (selectedType, content) => {
     setIsSubmittingReport(true);
     try {
-      await axios.post(`${API_BASE}/report/${reportConfig.type}/${reportConfig.id}`, 
+      await axios.post(`${API_BASE}/report/${reportConfig.type}/${reportConfig.id}`,
         { type: selectedType, content }, auth);
-      alert("Report submitted successfully");
+      showToast("Report submitted successfully");
       setReportConfig({ isOpen: false, type: "", id: "" });
-    } catch (e) { console.error(e); } finally { setIsSubmittingReport(false); }
+    } catch (e) {
+      console.error(e);
+      showToast("Failed to report", "error");
+    } finally {
+      setIsSubmittingReport(false);
+    }
   };
 
   if (loading) return (
@@ -199,12 +247,54 @@ export default function Community() {
     </div>
   );
 
+ 
+  const ConfirmDialog = () => confirmDelete ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      style={{ background: "rgba(0,0,0,0.35)", backdropFilter: "blur(4px)" }}>
+      <div className="glass p-6 rounded-3xl max-w-sm w-full text-center shadow-2xl"
+        style={{ background: "rgba(255,255,255,0.97)" }}>
+        <div className="text-3xl mb-3">🗑️</div>
+        <h3 className="font-semibold text-[var(--c-ink)] mb-1">Delete this room?</h3>
+        <p className="text-sm text-[var(--c-muted)] mb-5">All messages will be lost. This can't be undone.</p>
+        <div className="flex gap-3 justify-center">
+          <button onClick={() => setConfirmDelete(null)}
+            className="px-5 py-2 rounded-xl text-sm font-medium bg-gray-100 hover:bg-gray-200 transition-colors">
+            Cancel
+          </button>
+          <button onClick={confirmDeleteRoom}
+            className="px-5 py-2 rounded-xl text-sm font-medium text-white transition-colors"
+            style={{ background: "linear-gradient(135deg,#f43f5e,#e11d48)" }}>
+            Yes, delete
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+
+  const Toast = () => toast ? (
+    <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-2 transition-all"
+      style={{
+        background: toast.type === "error" ? "rgba(244,63,94,0.95)" : "rgba(139,92,246,0.95)",
+        color: "white", backdropFilter: "blur(10px)",
+        boxShadow: toast.type === "error" ? "0 8px 32px rgba(244,63,94,0.3)" : "0 8px 32px rgba(139,92,246,0.3)"
+      }}>
+      <span>{toast.type === "error" ? "⚠️" : "✅"}</span>
+      {toast.msg}
+    </div>
+  ) : null;
+
   /* ── Chat view ── */
   if (selected) {
     const room = rooms.find(r => r._id === selected);
     const msgs = messages[selected] || [];
     return (
-      <div className="page flex flex-col" style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)", height: "calc(100vh - 4rem)" }}>
+      <div className="page flex flex-col"
+        style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)", height: "calc(100vh - 4rem)" }}>
+        <Toast />
+        <ConfirmDialog />
+        <div className="orb w-64 h-64 top-0 right-0 opacity-20"
+          style={{ background: "radial-gradient(circle,#e879f9,transparent 70%)" }} />
         <div className="relative z-10 flex flex-col h-full max-w-3xl mx-auto w-full px-4 py-5">
           
           {/* Room header */}
@@ -267,8 +357,14 @@ export default function Community() {
 
   /* ── Rooms list (Existing Code) ── */
   return (
-    <div className="page px-4 py-10 sm:py-14" style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)" }}>
-      {/* ... (Rooms list rendering code stays exactly as you had it) */}
+    <div className="page px-4 py-10 sm:py-14"
+      style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)" }}>
+      <Toast />
+      <ConfirmDialog />
+      <div className="orb w-80 h-80 top-0 left-0 opacity-25"
+        style={{ background: "radial-gradient(circle,#e879f9,transparent 70%)" }} />
+      <div className="orb w-64 h-64 bottom-0 right-0 opacity-20"
+        style={{ background: "radial-gradient(circle,#818cf8,transparent 70%)", animationDelay: "4s" }} />
       <div className="relative z-10 max-w-6xl mx-auto">
          <div className="text-center mb-12">
            <div className="tag tag-purple mb-4 mx-auto">Community</div>
@@ -314,8 +410,10 @@ export default function Community() {
             <input value={roomName} onChange={e => setRoomName(e.target.value)}
               placeholder="Room name…" className="field flex-1 text-sm" />
             <input value={roomDesc} onChange={e => setRoomDesc(e.target.value)}
-              placeholder="About?" className="field flex-1 text-sm" />
-            <button onClick={createRoom} className="btn-primary whitespace-nowrap px-6 py-2.5">Create room</button>
+              placeholder="About? (optional)" className="field flex-1 text-sm" />
+            <button onClick={createRoom} disabled={isCreatingRoom} className="btn-primary whitespace-nowrap px-6 py-2.5">
+              {isCreatingRoom ? "Creating..." : "Create room"}
+            </button>
           </div>
         )}
 
@@ -332,7 +430,18 @@ export default function Community() {
                   style={{ background: GRADIENTS[i % GRADIENTS.length] }}>
                   {initials(room.name)}
                 </div>
-                <h3 className="font-semibold text-[var(--c-ink)] mb-1 text-sm">{room.name}</h3>
+                <div className="flex justify-between items-start mb-1">
+                  <h3 className="font-semibold text-[var(--c-ink)] text-sm">{room.name}</h3>
+                  {user && user._id === room.admin && (
+                    <button 
+                      onClick={(e) => deleteRoom(e, room._id)} 
+                      className="text-rose-400 hover:text-rose-600 transition-colors p-1"
+                      title="Delete your room"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
                 <p className="text-xs text-[var(--c-muted)] leading-relaxed mb-4">{room.description}</p>
                 <div className="text-xs font-medium" style={{ color: "#8b5cf6" }}>Join conversation →</div>
               </div>
