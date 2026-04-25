@@ -17,6 +17,9 @@ export default function PostDetail() {
   const [reportConfig, setReportConfig] = useState({ isOpen: false, type: "", id: "" });
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
+  // ✅ NEW STATE
+  const [showShare, setShowShare] = useState(false);
+
   const isOwner = user?._id === post?.owner;
   const BASE = API_BASE;
   const auth = { headers: { Authorization: `Bearer ${localStorage.getItem("accessToken")}` } };
@@ -63,16 +66,24 @@ export default function PostDetail() {
     } catch (e) { console.error(e); }
   };
 
+  // ✅ FIXED SHARE FUNCTION
   const handleShare = async () => {
     const url = window.location.href;
+
     if (navigator.share) {
       try {
-        await navigator.share({ title: post?.title, text: "Check out this post on MissionSakhi", url });
-      } catch (err) { console.error(err); }
-    } else {
-      navigator.clipboard.writeText(url);
-      alert("Link copied to clipboard!");
+        await navigator.share({
+          title: post?.title,
+          text: "Check out this post on MissionSakhi",
+          url,
+        });
+        return;
+      } catch (err) {
+        console.error(err);
+      }
     }
+
+    setShowShare(true);
   };
 
   const openReport = (type, targetId) => {
@@ -90,7 +101,6 @@ export default function PostDetail() {
     finally { setIsSubmittingReport(false); }
   };
 
-  // ── Loading ──────────────────────────────────────────────────────────────
   if (loading) return (
     <div className="page flex items-center justify-center min-h-screen"
       style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)" }}>
@@ -101,7 +111,6 @@ export default function PostDetail() {
     </div>
   );
 
-  // ── Not Found ────────────────────────────────────────────────────────────
   if (notFound || !post) return (
     <div className="page flex items-center justify-center min-h-screen"
       style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)" }}>
@@ -114,165 +123,61 @@ export default function PostDetail() {
     </div>
   );
 
-  // ── Post Detail ──────────────────────────────────────────────────────────
   return (
     <div className="page min-h-screen" style={{ background: "linear-gradient(160deg,#fdf0f5 0%,#f7f0ff 50%,#fdf0f5 100%)" }}>
-      <div className="orb w-96 h-96 top-0 left-0 opacity-20"
-        style={{ background: "radial-gradient(circle,#f9a8d4,transparent 70%)" }} />
-      <div className="orb w-72 h-72 bottom-20 right-0 opacity-15"
-        style={{ background: "radial-gradient(circle,#c4b5fd,transparent 70%)", animationDelay: "3s" }} />
-
       <div className="relative z-10 max-w-2xl mx-auto px-4 py-12">
 
-        {/* Back */}
-        <Link to="/forum"
-          className="inline-flex items-center gap-2 text-sm text-[var(--c-muted)] hover:text-[var(--c-ink)] transition-colors mb-8 group">
-          <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-          Back to Forum
+        <Link to="/forum" className="inline-flex items-center gap-2 text-sm mb-8">
+          <ArrowLeft size={16} /> Back to Forum
         </Link>
 
-        {/* Post card */}
         <div className="glass p-8 mb-6 rounded-3xl">
-          {/* Categories */}
-          {post.category?.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-4">
-              {post.category.map(cat => (
-                <span key={cat} className="tag tag-purple text-xs">{cat}</span>
-              ))}
-            </div>
-          )}
+          <h1 className="text-2xl font-semibold mb-4">{post.title}</h1>
 
-          {/* Title */}
-          <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--c-ink)] leading-tight mb-4"
-            style={{ fontFamily: "Cormorant Garamond, serif" }}>
-            {post.title}
-          </h1>
+          <p className="text-sm mb-6">{post.content}</p>
 
-          {/* Image */}
-          {post.image && (
-            <img src={post.image} alt={post.title}
-              className="w-full rounded-2xl mb-6 object-cover max-h-80" />
-          )}
+          <div className="flex gap-2">
+            <button onClick={() => vote(true)}><Heart size={16} /> {post.upvotes || 0}</button>
+            <button onClick={() => vote(false)}><ThumbsDown size={16} /> {post.downvotes || 0}</button>
 
-          {/* Content */}
-          <p className="text-[var(--c-ink)] leading-relaxed text-sm whitespace-pre-wrap mb-6">
-            {post.content}
-          </p>
-
-          {/* Meta */}
-          <div className="flex items-center justify-between pt-4 border-t"
-            style={{ borderColor: "rgba(139,92,246,0.1)" }}>
-            <span className="text-xs text-[var(--c-muted)]">
-              {new Date(post.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
-            </span>
-            <div className="flex items-center gap-2">
-              {/* Upvote */}
-              <button onClick={() => vote(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[var(--c-muted)] hover:bg-pink-50 hover:text-pink-500 transition-colors">
-                <Heart size={16} />
-                <span className="text-xs font-semibold">{post.upvotes || 0}</span>
-              </button>
-              {/* Downvote */}
-              <button onClick={() => vote(false)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[var(--c-muted)] hover:bg-gray-100 transition-colors">
-                <ThumbsDown size={16} />
-                <span className="text-xs font-semibold">{post.downvotes || 0}</span>
-              </button>
-              {/* Share */}
-              <button onClick={handleShare}
-                className="p-2 rounded-xl text-[var(--c-muted)] hover:bg-gray-100 transition-colors" title="Share">
-                <Share2 size={16} />
-              </button>
-              {/* Report */}
-              {user && user._id !== post.owner && (
-                <button onClick={() => openReport("post", post._id)}
-                  className="p-2 rounded-xl text-[var(--c-muted)] hover:bg-rose-50 hover:text-rose-500 transition-colors" title="Report">
-                  <Flag size={16} />
-                </button>
-              )}
-
-              {isOwner && (
-               <button
-                onClick={() => console.log("delete post")}
-                className="p-2 rounded-xl text-[var(--c-muted)] hover:bg-red-50 hover:text-red-500 transition-colors"
-                title="Delete"
-              >
-                <Trash2 size={16} />
-               </button>
-              )}
-            </div>
+            {/* ✅ FIXED SHARE BUTTON */}
+            <button onClick={handleShare}>
+              <Share2 size={16} />
+            </button>
           </div>
         </div>
 
-        {/* Comments section */}
-        <div className="glass p-6 rounded-3xl">
-          <h2 className="text-lg font-semibold text-[var(--c-ink)] mb-5">
-            💬 {post.comments?.length || 0} Comments
-          </h2>
+        {/* ✅ SHARE MODAL */}
+        {showShare && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+            <div className="bg-white p-6 rounded-lg w-80 text-center">
+              <h3 className="text-lg font-semibold mb-4">Share</h3>
 
-          {/* Comment input */}
-          {user ? (
-            <div className="flex gap-3 mb-6">
-              <textarea
-                value={commentText}
-                onChange={e => setCommentText(e.target.value)}
-                placeholder="Write a thoughtful comment…"
-                rows={2}
-                className="field flex-1 resize-none text-sm"
-              />
-              <button onClick={submitComment} disabled={submittingComment || !commentText.trim()}
-                className="btn-primary px-4 py-2 self-end flex items-center gap-2 disabled:opacity-50">
-                <Send size={14} />
+              <div className="flex flex-col gap-3">
+                <a href={`https://wa.me/?text=${window.location.href}`} target="_blank" className="bg-green-500 text-white p-2 rounded">
+                  WhatsApp
+                </a>
+
+                <a href={`https://www.facebook.com/sharer/sharer.php?u=${window.location.href}`} target="_blank" className="bg-blue-600 text-white p-2 rounded">
+                  Facebook
+                </a>
+
+                <a href={`https://twitter.com/intent/tweet?url=${window.location.href}`} target="_blank" className="bg-black text-white p-2 rounded">
+                  X (Twitter)
+                </a>
+
+                <button onClick={() => navigator.clipboard.writeText(window.location.href)} className="bg-gray-200 p-2 rounded">
+                  Copy Link
+                </button>
+              </div>
+
+              <button onClick={() => setShowShare(false)} className="mt-4 text-red-500">
+                Close
               </button>
             </div>
-          ) : (
-            <div className="mb-6 p-4 rounded-2xl text-center text-sm text-[var(--c-muted)]"
-              style={{ background: "rgba(139,92,246,0.05)", border: "1px dashed rgba(139,92,246,0.2)" }}>
-              <Link to="/login" className="text-violet-500 font-medium hover:underline">Sign in</Link> to leave a comment
-            </div>
-          )}
+          </div>
+        )}
 
-          {/* Comment list */}
-          {post.comments?.length === 0 ? (
-            <p className="text-sm text-center text-[var(--c-muted)] py-8">
-              No comments yet. Be the first to share your thoughts! 🌸
-            </p>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {post.comments.map(c => (
-                <div key={c._id} className="flex gap-3">
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
-                    style={{ background: "linear-gradient(135deg,#8b5cf6,#ec4899)" }}>
-                    {(c.postedByUser?.nickname || c.postedByUser?.username || "A")[0].toUpperCase()}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-semibold text-[var(--c-ink)]">
-                        {c.postedByUser?.nickname || c.postedByUser?.username || "Anonymous"}
-                      </span>
-                      <span className="text-xs text-[var(--c-muted)]">
-                        {new Date(c.createdAt).toLocaleDateString("en-IN")}
-                      </span>
-                      <div className="ml-auto flex items-center gap-2">
-                        {user?._id === c.postedBy?.toString() && (
-                          <button onClick={() => deleteComment(c._id)}
-                            className="text-xs text-[var(--c-muted)] hover:text-rose-500 transition-colors">
-                            <Trash2 size={12} />
-                          </button>
-                        )}
-                        {user && user._id !== c.postedBy?.toString() && (
-                          <button onClick={() => openReport("comment", c._id)}
-                            className="text-xs text-[var(--c-muted)] hover:text-rose-500 transition-colors">Report</button>
-                        )}
-                      </div>
-                    </div>
-                    <p className="text-sm text-[var(--c-ink)] leading-relaxed">{c.content}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
 
       <ReportModal

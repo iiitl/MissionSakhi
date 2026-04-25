@@ -18,6 +18,8 @@ const CATEGORIES = [
 ];
 
 export default function Anonymous_Forum() {
+  const [showShare, setShowShare] = useState(false);
+const [shareUrl, setShareUrl] = useState("");
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -248,22 +250,24 @@ export default function Anonymous_Forum() {
   };
 
   const handleShare = async (postId, title) => {
-    const url = `${window.location.origin}/post/${postId}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: title,
-          text: "Check out this post on MissionSakhi",
-          url: url
-        });
-      } catch (err) {
-        console.error("Share failed", err);
-      }
-    } else {
-      navigator.clipboard.writeText(url);
-      alert("Link copied to clipboard!");
+  const url = `${window.location.origin}/post/${postId}`;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title,
+        text: "Check out this post on MissionSakhi",
+        url,
+      });
+      return;
+    } catch (err) {
+      console.error(err);
     }
-  };
+  }
+
+  setShareUrl(url);
+  setShowShare(true);
+};
 
   if (loading) return (
     <div className="page flex items-center justify-center min-h-screen"
@@ -611,6 +615,53 @@ export default function Anonymous_Forum() {
           })}
         </div>
       </div>
+      {showShare && (
+  <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+    <div className="bg-white p-6 rounded-lg w-80 text-center">
+      <h3 className="text-lg font-semibold mb-4">Share</h3>
+
+      <div className="flex flex-col gap-3">
+        <a
+          href={`https://wa.me/?text=${shareUrl}`}
+          target="_blank"
+          className="bg-green-500 text-white p-2 rounded"
+        >
+          WhatsApp
+        </a>
+
+        <a
+          href={`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`}
+          target="_blank"
+          className="bg-blue-600 text-white p-2 rounded"
+        >
+          Facebook
+        </a>
+
+        <a
+          href={`https://twitter.com/intent/tweet?url=${shareUrl}`}
+          target="_blank"
+          className="bg-black text-white p-2 rounded"
+        >
+          X (Twitter)
+        </a>
+
+        <button
+          onClick={() => navigator.clipboard.writeText(shareUrl)}
+          className="bg-gray-200 p-2 rounded"
+        >
+          Copy Link
+        </button>
+      </div>
+
+      <button
+        onClick={() => setShowShare(false)}
+        className="mt-4 text-red-500"
+      >
+        Close
+      </button>
+    </div>
+  </div>
+)}
 
       <GoToTop />
 
